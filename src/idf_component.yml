@@ -16,14 +16,14 @@ dependencies:
     version: "2.0.0"
     require: public
   zimo-elektronik/dcc:
-    version: "0.50.1"
+    version: "0.51.3"
     require: public
   zimo-elektronik/decup:
     version: "0.2.2"
     require: public
   zimo-elektronik/mdu:
-    version: "0.19.5"
+    version: "0.20.0"
     require: public
   zimo-elektronik/z21:
-    version: "0.4.3"
+    version: "0.4.4"
     require: public
