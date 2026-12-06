@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.1
+- Bugfix Z21 `LAN_X_SET_LOCO_FUNCTION_GROUP` mask for groups 4-6 ([#184](https://github.com/OpenRemise/Firmware/issues/184))
+
 ## 0.9.0
 - Improve DCC generation for locos ([#29](https://github.com/OpenRemise/Firmware/issues/29))
 - Add access point mode ([#179](https://github.com/OpenRemise/Firmware/issues/179))
