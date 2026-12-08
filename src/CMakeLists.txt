@@ -70,7 +70,7 @@ idf_component_register(
   mw/zimo/zusi/init.cpp
   mw/zimo/zusi/service.cpp
   ${APP_MAIN}
-  drv8328_test.cpp
+  test.cpp
   utility.cpp
   INCLUDE_DIRS
   .

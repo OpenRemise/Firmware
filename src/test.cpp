@@ -13,14 +13,39 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-/// DRV8328 test
+/// Test functions
 ///
-/// \file   drv8328_test.cpp
+/// \file   test.cpp
 /// \author Vincent Hamp
 /// \date   04/02/2026
 
 #include <driver/gpio.h>
 #include <esp_timer.h>
+
+void blink_test() {
+  // Outputs
+  {
+    static constexpr gpio_config_t gpio_cfg{
+      .pin_bit_mask =
+        1ull << drv::led::bug_gpio_num | 1ull << drv::led::wifi_gpio_num,
+      .mode = GPIO_MODE_OUTPUT,
+      .pull_up_en = GPIO_PULLUP_DISABLE,
+      .pull_down_en = GPIO_PULLDOWN_DISABLE,
+      .intr_type = GPIO_INTR_DISABLE};
+    ESP_ERROR_CHECK(gpio_config(&gpio_cfg));
+  }
+
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(1000u));
+    ESP_ERROR_CHECK(gpio_set_level(drv::led::bug_gpio_num, 1u));
+    vTaskDelay(pdMS_TO_TICKS(1000u));
+    ESP_ERROR_CHECK(gpio_set_level(drv::led::wifi_gpio_num, 1u));
+    vTaskDelay(pdMS_TO_TICKS(3000u));
+    ESP_ERROR_CHECK(gpio_set_level(drv::led::bug_gpio_num, 0u));
+    vTaskDelay(pdMS_TO_TICKS(1000u));
+    ESP_ERROR_CHECK(gpio_set_level(drv::led::wifi_gpio_num, 0u));
+  }
+}
 
 void drv8328_test() {
   // Inputs and outputs
