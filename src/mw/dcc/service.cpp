@@ -1054,7 +1054,7 @@ void Service::sendLocos(std::span<Locos::iterator, 2uz> its) const {
                  : make_idle_packet());
 
   // Higher functions
-  if (_nvs.loco_flags & z21::MmDccSettings::Flags::RepeatHfx) {
+  if (_nvs.loco_flags & z21::MmDccSettings::Flags::DccRepeatHfx) {
     for (auto const& it : its)
       sendToBack(it != end(_locos)
                    ? make_f13_f20_packet(basicOrExtendedLocoAddress(it->first),

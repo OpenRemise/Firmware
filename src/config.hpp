@@ -91,7 +91,7 @@ enum class State : uint16_t {
 };
 static_assert(std::to_underlying(State::OTA) < MAGIC_ENUM_RANGE_MAX);
 
-ZTL_MAKE_ENUM_CLASS_FLAGS(State)
+ZTL_MAKE_ENUM_STRUCT_FLAGS(State)
 
 /// Restricts access to low-level tasks
 inline std::atomic<State> state{State::Suspended};

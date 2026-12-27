@@ -130,8 +130,7 @@ esp_err_t init() {
       nvs.setDccProgrammingAckCurrent(50u);
     if (nvs.find("dcc_loco_flags") == ESP_ERR_NVS_NOT_FOUND)
       nvs.setDccLocoFlags(z21::MmDccSettings::Flags::DccShort127 |
-                          z21::MmDccSettings::Flags::RepeatHfx |
-                          z21::MmDccSettings::Flags::CV29AutomaticAddress |
+                          z21::MmDccSettings::Flags::DccRepeatHfx |
                           z21::MmDccSettings::Flags::DccOnly);
     if (nvs.find("dcc_accy_flags") == ESP_ERR_NVS_NOT_FOUND)
       nvs.setDccAccessoryFlags(0x04u);

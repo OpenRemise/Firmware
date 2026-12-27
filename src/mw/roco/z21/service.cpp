@@ -358,20 +358,22 @@ z21::MmDccSettings Service::mmDccSettings() {
 
   mem::nvs::Settings nvs;
 
-  decltype(z21::MmDccSettings::output_voltage) voltage{};
+  decltype(z21::MmDccSettings::main_track_voltage) voltage{};
   if (VccVoltageMeasurement meas;
       xQueuePeek(vcc_voltages_queue.handle, &meas, 0u))
     voltage = measurement2mV(meas).value();
 
-  return {.startup_reset_package_count = nvs.getDccStartupResetPacketCount(),
-          .continue_reset_packet_count = nvs.getDccContinueResetPacketCount(),
-          .program_package_count = nvs.getDccProgramPacketCount(),
-          .bit_verify_to_one = nvs.getDccBitVerifyTo1(),
-          .programming_ack_current = nvs.getDccProgrammingAckCurrent(),
-          .flags =
-            static_cast<z21::MmDccSettings::Flags>(nvs.getDccLocoFlags()),
-          .output_voltage = voltage,
-          .programming_voltage = voltage};
+  return {
+    .startup_reset_package_count = nvs.getDccStartupResetPacketCount(),
+    .continue_reset_packet_count = nvs.getDccContinueResetPacketCount(),
+    .program_package_count = nvs.getDccProgramPacketCount(),
+    .bit_verify_to_one = nvs.getDccBitVerifyTo1(),
+    .short_circuit_main_track = static_cast<uint8_t>(
+      ztl::lerp<int32_t>(nvs.getCurrentShortCircuitTime(), 1, 255, 255, 20)),
+    .programming_ack_current = nvs.getDccProgrammingAckCurrent(),
+    .flags = static_cast<z21::MmDccSettings::Flags>(nvs.getDccLocoFlags()),
+    .main_track_voltage = voltage,
+    .programming_voltage = voltage};
 }
 
 /// \todo document
