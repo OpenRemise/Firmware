@@ -16,7 +16,7 @@ dependencies:
     version: "2.0.0"
     require: public
   openremise/z21:
-    version: "0.5.0"
+    version: "0.5.1"
     require: public
   zimo-elektronik/dcc:
     version: "0.51.4"

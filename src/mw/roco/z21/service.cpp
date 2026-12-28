@@ -77,35 +77,34 @@ esp_err_t Service::socket(intf::http::Message& msg) {
   sockaddr_in dest_addr_ip4;
   socklen_t socklen{sizeof(dest_addr_ip4)};
 
-  /*
-  // Multiple sockets, non-blocking ->
-  fd_set fds;
-  FD_ZERO(&fds);
-  FD_SET(udp::sock_fd, &fds);
-
-  select(FD_SETSIZE, &fds, NULL, NULL, NULL);
-
-  if (FD_ISSET(udp::sock_fd, &fds)) {
-    recvfrom...
-  }
-  */
-
   for (;;) {
-    if (auto const len{recvfrom(intf::udp::sock_fd,
-                                data(stack),
-                                size(stack) - 1,
-                                0,
-                                std::bit_cast<sockaddr*>(&dest_addr_ip4),
-                                &socklen)};
-        len < 0) {
-      LOGE("recvfrom failed %s", strerror(errno));
+    fd_set readfds{};
+    for (auto sock_fd : intf::udp::sock_fds) FD_SET(sock_fd, &readfds);
+    if (auto const nfds{*std::ranges::max_element(intf::udp::sock_fds) + 1};
+        select(nfds, &readfds, NULL, NULL, NULL) < 0) {
+      LOGE("select failed %s", strerror(errno));
       vTaskDelay(pdMS_TO_TICKS(task.timeout));
-    } else if (len > 0) {
-      std::lock_guard lock{_internal_mutex};
-      receive(
-        {intf::udp::sock_fd, std::bit_cast<sockaddr*>(&dest_addr_ip4), socklen},
-        {data(stack), static_cast<size_t>(len)});
-      execute();
+      continue;
+    }
+
+    for (auto sock_fd : intf::udp::sock_fds) {
+      if (!FD_ISSET(sock_fd, &readfds)) continue;
+
+      if (auto const len{recvfrom(sock_fd,
+                                  data(stack),
+                                  size(stack) - 1uz,
+                                  0,
+                                  reinterpret_cast<sockaddr*>(&dest_addr_ip4),
+                                  &socklen)};
+          len < 0) {
+        LOGE("recvfrom failed %s", strerror(errno));
+        vTaskDelay(pdMS_TO_TICKS(task.timeout));
+      } else {
+        std::lock_guard lock{_internal_mutex};
+        receive({sock_fd, reinterpret_cast<sockaddr*>(&dest_addr_ip4), socklen},
+                {data(stack), static_cast<size_t>(len)});
+        execute();
+      }
     }
   }
 }
@@ -130,6 +129,26 @@ void Service::transmit(z21::Socket const& sock,
                   std::bit_cast<sockaddr*>(&sock.addr),
                   sock.len) < 0)
     LOGE("sendto failed %s", strerror(errno));
+}
+
+/// \todo document
+std::array<uint8_t, 6uz> Service::mac() const { return drv::eth::mac; }
+
+/// \todo document
+z21::IpSettings Service::ipSettings() const {
+  using namespace drv::eth;
+  return {.address = {static_cast<uint8_t>(ip_info.ip.addr >> 0u),
+                      static_cast<uint8_t>(ip_info.ip.addr >> 8u),
+                      static_cast<uint8_t>(ip_info.ip.addr >> 16u),
+                      static_cast<uint8_t>(ip_info.ip.addr >> 24u)},
+          .netmask = {static_cast<uint8_t>(ip_info.netmask.addr >> 0u),
+                      static_cast<uint8_t>(ip_info.netmask.addr >> 8u),
+                      static_cast<uint8_t>(ip_info.netmask.addr >> 16u),
+                      static_cast<uint8_t>(ip_info.netmask.addr >> 24u)},
+          .gateway = {static_cast<uint8_t>(ip_info.gw.addr >> 0u),
+                      static_cast<uint8_t>(ip_info.gw.addr >> 8u),
+                      static_cast<uint8_t>(ip_info.gw.addr >> 16u),
+                      static_cast<uint8_t>(ip_info.gw.addr >> 24u)}};
 }
 
 /// \todo document
@@ -212,6 +231,63 @@ void Service::logoff(z21::Socket const& sock) {
   }
 
   return ServerBase::systemState();
+}
+
+/// \todo document
+z21::CommonSettings Service::commonSettings() {
+  mem::nvs::Settings nvs;
+  return {.enable_railcom = nvs.getDccBiDiBitDuration() > 0u,
+          .programming_type = static_cast<z21::CommonSettings::ProgrammingType>(
+            nvs.getDccProgrammingType()),
+          .ext_settings = static_cast<z21::CommonSettings::ExtFlags>(
+            nvs.getDccAccessoryFlags())};
+}
+
+/// \todo document
+void Service::commonSettings(z21::CommonSettings const& common_settings) {
+  mem::nvs::Settings nvs;
+  if (common_settings.enable_railcom != (nvs.getDccBiDiBitDuration() > 0u))
+    nvs.setDccBiDiBitDuration(common_settings.enable_railcom ? 60u : 0u);
+  nvs.setDccProgrammingType(common_settings.programming_type);
+  nvs.setDccAccessoryFlags(common_settings.ext_settings);
+}
+
+/// \todo document
+z21::MmDccSettings Service::mmDccSettings() {
+  using namespace drv::anlg;
+
+  mem::nvs::Settings nvs;
+
+  decltype(z21::MmDccSettings::main_track_voltage) voltage{};
+  if (VccVoltageMeasurement meas;
+      xQueuePeek(vcc_voltages_queue.handle, &meas, 0u))
+    voltage = measurement2mV(meas).value();
+
+  return {
+    .startup_reset_package_count = nvs.getDccStartupResetPacketCount(),
+    .continue_reset_packet_count = nvs.getDccContinueResetPacketCount(),
+    .program_package_count = nvs.getDccProgramPacketCount(),
+    .bit_verify_to_one = nvs.getDccBitVerifyTo1(),
+    .short_circuit_main_track = static_cast<uint8_t>(
+      ztl::lerp<int32_t>(nvs.getCurrentShortCircuitTime(), 1, 255, 255, 20)),
+    .programming_ack_current = nvs.getDccProgrammingAckCurrent(),
+    .flags = static_cast<z21::MmDccSettings::Flags>(nvs.getDccLocoFlags()),
+    .main_track_voltage = voltage,
+    .programming_voltage = voltage};
+}
+
+/// \todo document
+void Service::mmDccSettings(z21::MmDccSettings const& mm_dcc_settings) {
+  mem::nvs::Settings nvs;
+  nvs.setDccStartupResetPacketCount(
+    mm_dcc_settings.startup_reset_package_count);
+  nvs.setDccContinueResetPacketCount(
+    mm_dcc_settings.continue_reset_packet_count);
+  nvs.setDccProgramPacketCount(mm_dcc_settings.program_package_count);
+  nvs.setDccBitVerifyTo1(mm_dcc_settings.bit_verify_to_one);
+  nvs.setDccProgrammingAckCurrent(mm_dcc_settings.programming_ack_current);
+  nvs.setDccLocoFlags((mm_dcc_settings.flags & 0xF0u) |
+                      z21::MmDccSettings::Flags::DccOnly);
 }
 
 /// \todo document
@@ -331,63 +407,6 @@ void Service::cvPomAccessoryWrite(uint16_t accy_addr,
 /// \todo document
 z21::RailComData Service::railComData(uint16_t loco_addr) {
   return _dcc_service->railComData(loco_addr);
-}
-
-/// \todo document
-z21::CommonSettings Service::commonSettings() {
-  mem::nvs::Settings nvs;
-  return {.enable_railcom = nvs.getDccBiDiBitDuration() > 0u,
-          .programming_type = static_cast<z21::CommonSettings::ProgrammingType>(
-            nvs.getDccProgrammingType()),
-          .ext_settings = static_cast<z21::CommonSettings::ExtFlags>(
-            nvs.getDccAccessoryFlags())};
-}
-
-/// \todo document
-void Service::commonSettings(z21::CommonSettings const& common_settings) {
-  mem::nvs::Settings nvs;
-  if (common_settings.enable_railcom != (nvs.getDccBiDiBitDuration() > 0u))
-    nvs.setDccBiDiBitDuration(common_settings.enable_railcom ? 60u : 0u);
-  nvs.setDccProgrammingType(common_settings.programming_type);
-  nvs.setDccAccessoryFlags(common_settings.ext_settings);
-}
-
-/// \todo document
-z21::MmDccSettings Service::mmDccSettings() {
-  using namespace drv::anlg;
-
-  mem::nvs::Settings nvs;
-
-  decltype(z21::MmDccSettings::main_track_voltage) voltage{};
-  if (VccVoltageMeasurement meas;
-      xQueuePeek(vcc_voltages_queue.handle, &meas, 0u))
-    voltage = measurement2mV(meas).value();
-
-  return {
-    .startup_reset_package_count = nvs.getDccStartupResetPacketCount(),
-    .continue_reset_packet_count = nvs.getDccContinueResetPacketCount(),
-    .program_package_count = nvs.getDccProgramPacketCount(),
-    .bit_verify_to_one = nvs.getDccBitVerifyTo1(),
-    .short_circuit_main_track = static_cast<uint8_t>(
-      ztl::lerp<int32_t>(nvs.getCurrentShortCircuitTime(), 1, 255, 255, 20)),
-    .programming_ack_current = nvs.getDccProgrammingAckCurrent(),
-    .flags = static_cast<z21::MmDccSettings::Flags>(nvs.getDccLocoFlags()),
-    .main_track_voltage = voltage,
-    .programming_voltage = voltage};
-}
-
-/// \todo document
-void Service::mmDccSettings(z21::MmDccSettings const& mm_dcc_settings) {
-  mem::nvs::Settings nvs;
-  nvs.setDccStartupResetPacketCount(
-    mm_dcc_settings.startup_reset_package_count);
-  nvs.setDccContinueResetPacketCount(
-    mm_dcc_settings.continue_reset_packet_count);
-  nvs.setDccProgramPacketCount(mm_dcc_settings.program_package_count);
-  nvs.setDccBitVerifyTo1(mm_dcc_settings.bit_verify_to_one);
-  nvs.setDccProgrammingAckCurrent(mm_dcc_settings.programming_ack_current);
-  nvs.setDccLocoFlags((mm_dcc_settings.flags & 0xF0u) |
-                      z21::MmDccSettings::Flags::DccOnly);
 }
 
 /// \todo document

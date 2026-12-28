@@ -33,6 +33,7 @@
 #include "drv/led/wifi.hpp"
 #include "log.h"
 #include "mem/nvs/settings.hpp"
+#include "utility.hpp"
 
 namespace drv::wifi {
 
@@ -50,16 +51,14 @@ void event_handler(void*,
   if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
     sta_connected = true;
     auto const event{static_cast<ip_event_got_ip_t*>(event_data)};
-    auto const count{
-      snprintf(data(ip), size(ip), IPSTR, IP2STR(&event->ip_info.ip))};
-    ip_str.replace(0uz, count, data(ip));
-    LOGI("IP_EVENT_STA_GOT_IP %s", ip_str.c_str());
+    ip_info2ip_strs(ip_info = event->ip_info);
+    LOGI("IP_EVENT_STA_GOT_IP %s", ip_strs.ip.c_str());
   }
   // Station lost IP and the IP is reset to 0
   else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_LOST_IP) {
     sta_connected = false;
-    ip.fill(0);
-    ip_str.clear();
+    ip_info = {};
+    ip_strs = {};
     LOGI("IP_EVENT_STA_LOST_IP");
   }
   // Station connected to AP
@@ -72,8 +71,8 @@ void event_handler(void*,
            event_id == WIFI_EVENT_STA_DISCONNECTED) {
     sta_connected = false;
     auto const event{static_cast<wifi_event_sta_disconnected_t*>(event_data)};
-    ip.fill(0);
-    ip_str.clear();
+    ip_info = {};
+    ip_strs = {};
     esp_wifi_connect();
     LOGI("WIFI_EVENT_STA_DISCONNECTED %.*s", event->ssid_len, event->ssid);
   }

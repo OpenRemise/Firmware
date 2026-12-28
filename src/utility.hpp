@@ -121,3 +121,6 @@ void reset_tx_message_buffer_front_blocking();
 
 /// \todo document
 void reset_tx_message_buffer_back_blocking();
+
+/// \todo document
+void ip_info2ip_strs(esp_netif_ip_info_t ip_info);

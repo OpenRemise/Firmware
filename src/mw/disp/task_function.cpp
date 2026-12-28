@@ -56,7 +56,7 @@ namespace mw::disp {
 
   for (auto tick{xTaskGetTickCount()};;) {
     if (mem::nvs::Settings nvs; nvs.getExtensionFlags() & 0b1u) {
-      doc["ip"] = drv::wifi::ip_str;
+      doc["ip"] = drv::eth::ip_strs.ip;
       doc["state"] = magic_enum::enum_name(state.load());
       doc["ssid"] = nvs.getStationSSID();
       doc["mdns"] = intf::mdns::str;

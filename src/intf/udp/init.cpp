@@ -21,6 +21,7 @@
 
 #include "init.hpp"
 #include <lwip/sockets.h>
+#include <z21/z21.hpp>
 #include "log.h"
 
 namespace intf::udp {
@@ -33,16 +34,18 @@ namespace intf::udp {
 ///
 /// The initialized socket is used by the \ref section_mw_roco_z21 service.
 esp_err_t init() {
-  sock_fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
-  assert(sock_fd >= 0);
-  sockaddr_in6 dest_addr;
-  sockaddr_in* dest_addr_ip4{std::bit_cast<sockaddr_in*>(&dest_addr)};
-  dest_addr_ip4->sin_addr.s_addr = htonl(INADDR_ANY);
-  dest_addr_ip4->sin_family = AF_INET;
-  dest_addr_ip4->sin_port = htons(port);
-  auto const err{
-    bind(sock_fd, std::bit_cast<sockaddr*>(&dest_addr), sizeof(dest_addr))};
-  assert(err >= 0);
+  for (auto i{0uz}; i < size(sock_fds); ++i) {
+    sock_fds[i] = socket(AF_INET, SOCK_DGRAM, IPPROTO_IP);
+    assert(sock_fds[i] >= 0);
+    sockaddr_in6 dest_addr;
+    sockaddr_in* dest_addr_ip4{std::bit_cast<sockaddr_in*>(&dest_addr)};
+    dest_addr_ip4->sin_addr.s_addr = htonl(INADDR_ANY);
+    dest_addr_ip4->sin_family = AF_INET;
+    dest_addr_ip4->sin_port = htons(z21::ports[i]);
+    auto const err{bind(
+      sock_fds[i], std::bit_cast<sockaddr*>(&dest_addr), sizeof(dest_addr))};
+    assert(err >= 0);
+  }
   return ESP_OK;
 }
 

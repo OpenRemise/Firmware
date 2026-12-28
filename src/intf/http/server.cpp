@@ -449,8 +449,8 @@ Response Server::sysGetRequest(Request const& req) {
   doc["revision"] = revision;
 
   doc["mdns"] = mdns::str;
-  doc["ip"] = drv::wifi::ip_str;
-  doc["mac"] = drv::wifi::mac_str;
+  doc["ip"] = drv::eth::ip_strs.ip;
+  doc["mac"] = drv::eth::mac_str;
   if (wifi_ap_record_t ap_record;
       esp_wifi_sta_get_ap_info(&ap_record) == ESP_OK)
     doc["rssi"] = ap_record.rssi;

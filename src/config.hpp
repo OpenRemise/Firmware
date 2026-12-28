@@ -41,6 +41,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <z21/z21.hpp>
 #include <ztl/enum.hpp>
 #include <ztl/implicit_wrapper.hpp>
 #include <ztl/limits.hpp>
@@ -247,8 +248,12 @@ inline constexpr auto miso_gpio_num{GPIO_NUM_40};
 /// W5500 SPI MOSI
 inline constexpr auto mosi_gpio_num{GPIO_NUM_41};
 
-inline std::array<char, 16uz> ip{};
-inline std::string ip_str{};
+inline esp_netif_ip_info_t ip_info{};
+inline struct esp_netif_ip_strs_t {
+  std::string ip{};
+  std::string netmask{};
+  std::string gw{};
+} ip_strs{};
 inline std::array<uint8_t, 6uz> mac{};
 inline std::string mac_str(2uz * 6uz + 5uz + sizeof('\n'), '\0');
 
@@ -393,7 +398,7 @@ inline SHARED_TASK(task,
 namespace wifi {
 
 //
-using eth::ip, eth::ip_str, eth::mac, eth::mac_str;
+using eth::ip_info, eth::ip_strs, eth::mac, eth::mac_str;
 
 #if CONFIG_IDF_TARGET_ESP32S3
 inline std::vector<wifi_ap_record_t> ap_records;
@@ -426,8 +431,7 @@ inline std::string str;
 
 namespace udp {
 
-inline constexpr uint16_t port{21105u};
-inline int sock_fd;
+inline std::array<int, size(z21::ports)> sock_fds{};
 
 } // namespace udp
 

@@ -30,6 +30,7 @@
 #include "drv/led/wifi.hpp"
 #include "log.h"
 #include "mem/nvs/settings.hpp"
+#include "utility.hpp"
 
 namespace drv::eth {
 
@@ -45,16 +46,14 @@ void event_handler(void*,
   // Ethernet got IP from connected AP
   if (event_base == IP_EVENT && event_id == IP_EVENT_ETH_GOT_IP) {
     auto const event{static_cast<ip_event_got_ip_t*>(event_data)};
-    auto const count{
-      snprintf(data(ip), size(ip), IPSTR, IP2STR(&event->ip_info.ip))};
-    ip_str.replace(0uz, count, data(ip));
+    ip_info2ip_strs(ip_info = event->ip_info);
     led::wifi(true);
-    LOGI("IP_EVENT_ETH_GOT_IP %s", ip_str.c_str());
+    LOGI("IP_EVENT_ETH_GOT_IP %s", ip_strs.ip.c_str());
   }
   // Ethernet lost IP and the IP is reset to
   else if (event_base == IP_EVENT && event_id == IP_EVENT_ETH_LOST_IP) {
-    ip.fill(0);
-    ip_str.clear();
+    ip_info = {};
+    ip_strs = {};
     led::wifi(false);
     LOGI("IP_EVENT_ETH_LOST_IP");
   }
@@ -66,8 +65,8 @@ void event_handler(void*,
   // Ethernet lost a valid link
   else if (event_base == ETH_EVENT && event_id == ETHERNET_EVENT_DISCONNECTED) {
     link_status = ETH_LINK_DOWN;
-    ip.fill(0);
-    ip_str.clear();
+    ip_info = {};
+    ip_strs = {};
     led::wifi(false);
     LOGI("ETHERNET_EVENT_DISCONNECTED");
   }

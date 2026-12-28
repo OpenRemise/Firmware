@@ -24,9 +24,10 @@ namespace mw::roco::z21 {
 
 using namespace ::z21;
 
-using ServerBase = z21::server::Base<z21::server::intf::System,
-                                     z21::server::intf::Dcc,
-                                     z21::server::intf::Settings>;
+using ServerBase = z21::server::Base<z21::server::intf::Bootloader,
+                                     z21::server::intf::System,
+                                     z21::server::intf::Settings,
+                                     z21::server::intf::Dcc>;
 
 class Service : public ServerBase {
 public:
@@ -44,12 +45,22 @@ private:
   void transmit(z21::Socket const& sock,
                 std::span<uint8_t const> datasets) final;
 
-  //
+  // Bootloader interface
+  [[nodiscard]] virtual std::array<uint8_t, 6uz> mac() const final;
+  [[nodiscard]] virtual z21::IpSettings ipSettings() const final;
+
+  // System interface
   [[nodiscard]] bool trackPower(bool on) final;
   [[nodiscard]] bool stop() final;
   [[nodiscard]] int32_t serialNumber() const final;
   void logoff(z21::Socket const& sock) final;
   [[nodiscard]] z21::SystemState& systemState() final;
+
+  // Settings interface
+  [[nodiscard]] z21::CommonSettings commonSettings() final;
+  void commonSettings(z21::CommonSettings const& common_settings) final;
+  [[nodiscard]] z21::MmDccSettings mmDccSettings() final;
+  void mmDccSettings(z21::MmDccSettings const& mm_dcc_settings) final;
 
   // Driving interface
   void locoEStop(uint16_t loco_addr) final;
@@ -85,12 +96,6 @@ private:
 
   // RailCom interface
   [[nodiscard]] z21::RailComData railComData(uint16_t loco_addr) final;
-
-  // Settings interface
-  [[nodiscard]] z21::CommonSettings commonSettings() final;
-  void commonSettings(z21::CommonSettings const& common_settings) final;
-  [[nodiscard]] z21::MmDccSettings mmDccSettings() final;
-  void mmDccSettings(z21::MmDccSettings const& mm_dcc_settings) final;
 
   // Logging interface
   // void log(char const* str) final;

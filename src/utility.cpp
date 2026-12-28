@@ -135,3 +135,14 @@ void reset_tx_message_buffer_back_blocking() {
     vTaskDelay(pdMS_TO_TICKS(10u));
   }
 }
+
+/// \todo document
+void ip_info2ip_strs(esp_netif_ip_info_t ip_info) {
+  std::array<char, 16uz> buf{};
+  auto count{snprintf(data(buf), size(buf), IPSTR, IP2STR(&ip_info.ip))};
+  drv::eth::ip_strs.ip.replace(0uz, count, data(buf));
+  count = snprintf(data(buf), size(buf), IPSTR, IP2STR(&ip_info.netmask));
+  drv::eth::ip_strs.netmask.replace(0uz, count, data(buf));
+  count = snprintf(data(buf), size(buf), IPSTR, IP2STR(&ip_info.gw));
+  drv::eth::ip_strs.gw.replace(0uz, count, data(buf));
+}
